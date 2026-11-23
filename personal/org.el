@@ -4,7 +4,7 @@
 ;; org-mode ;;
 ;;;;;;;;;;;;;;
 
-(defvar *timetable* "
+(defvar my/timetable "
 | timestamp | timer dag | timer aktivitet | aktivitet |
 |-----------+-----------+-----------------+-----------|
 |           |           |                 |           |
@@ -16,116 +16,75 @@
 | sum       |           |                 |           |
 #+TBLFM: @8$2=vsum(@2$2..@7$2)::@8$3=vsum(@2$3..@7$3)::@8$4=@8$2-2.5")
 
-;; Parse an HH::MM date into a list containing a pair of numbers, (HH MM)
-(defun my-parse-hhmm (hhmm)
- (let ((date-re "\\([0-9]+\\):\\([0-9]+\\)h?")
-        hours
-        minutes)
-   (unless (string-match date-re hhmm)
-     (error "Argument is not a valid date: '%s'" hhmm))
-   (setq hours (string-to-number (match-string 1 hhmm))
-          minutes (string-to-number (match-string 2 hhmm)))
-   (list hours minutes)))
-
-;; Convert a HH:MM date to a (possibly fractional) number of hours
-(defun my-hhmm-to-hours (hhmm)
- (let* ((date (my-parse-hhmm hhmm))
-        (hours (first date))
-        (minutes (second date)))
-   (+ (float hours) (/ (float minutes) 60.0))))
-
-(defun timerange-insert-hours (&optional lunch)
+(defun my/insert-timetable ()
   (interactive)
-  (org-evaluate-time-range t)
-  (kill-word 2)
-  (insert (number-to-string (my-hhmm-to-hours (substring-no-properties (car kill-ring)))))
-  (org-cycle))
+  (insert my/timetable))
 
-(defun timerange-insert-hours-minus-lunch ()
+(defun my/timestamp-range-hours ()
+  "Return hours spanned by the timestamp range at point.
+Handles both <a>--<b> ranges and <date HH:MM-HH:MM>."
+  (let ((ts (org-element-context)))
+    (unless (eq (org-element-type ts) 'timestamp)
+      (user-error "Not on a timestamp"))
+    (/ (float-time (time-subtract (org-timestamp-to-time ts t)
+                                  (org-timestamp-to-time ts)))
+       3600.0)))
+
+(defun my/timerange-insert-hours (&optional lunch)
+  "Write hours of the range at point into the next table field.
+With prefix arg LUNCH, subtract 0.5 h."
+  (interactive "P")
+  (let ((hours (- (my/timestamp-range-hours) (if lunch 0.5 0))))
+    (org-table-next-field)
+    (org-table-get-field nil (format " %.2f " hours))
+    (org-table-next-field)))
+
+(defun my/timerange-insert-hours-minus-lunch ()
   (interactive)
-  (org-evaluate-time-range t)
-  (kill-word 2)
-  (insert (number-to-string (- (my-hhmm-to-hours (substring-no-properties (car kill-ring))) 0.5)))
-  (org-cycle))
+  (my/timerange-insert-hours t))
 
-(defun insert-timetable ()
+(defun my/org-agenda-skip-unless-tags (tags)
+  "Agenda skip function: skip entries lacking all of TAGS (inherited count)."
+  (unless (seq-intersection tags (org-get-tags))
+    (or (outline-next-heading) (point-max))))
+ 
+(defun my/unfill-paragraph ()
   (interactive)
-  (insert *timetable*))
-
-(defun week-number (date)
-  (org-days-to-iso-week
-   (calendar-absolute-from-gregorian date)))
-
-(defun week-number-current ()
-  (interactive)
-  (insert (number-to-string (week-number (calendar-current-date)))))
-
-(defun org-agenda-skip-entry-unless-tags (tags)
-  "Skip entries that do not contain specified tags.
-TAGS is a list specifying which tags should be displayed.
-Inherited tags will be considered."
-  (let ((subtree-end (save-excursion (org-end-of-subtree t)))
-        (atags (split-string (org-entry-get nil "ALLTAGS") ":")))
-    (if (catch 'match
-          (mapc (lambda (tag)
-                  (when (member tag atags)
-                    (throw 'match t)))
-                tags)
-          nil)
-        nil
-      subtree-end)))
-
-
-(defun unfill-paragraph ()
-  (interactive)
-  (let ((fill-column (point-max)))
+  (let ((fill-column most-positive-fixnum))
     (fill-paragraph nil)))
+ 
+(defun my/unfill-region (beg end)
+  (interactive "r")
+  (let ((fill-column most-positive-fixnum))
+    (fill-region beg end nil)))
 
-(defun unfill-region ()
-  (interactive)
-  (let ((fill-column (point-max)))
-    (fill-region (region-beginning) (region-end) nil)))
+;;;;;;;;;;;;;;;;;
 
+(use-package org
+  :straight (:type built-in)
+  :bind (:map org-mode-map
+         ("C-c w" . my/insert-week-number)
+         ("C-c h" . my/timerange-insert-hours)
+         ("C-c j" . my/timerange-insert-hours-minus-lunch)
+         ("C-c t" . my/insert-timetable)
+         ("M-Q"   . my/unfill-paragraph)
+         ("C-M-i" . completion-at-point))
+  :custom
+  (org-directory (my/path-in-home "work/org"))
+  (org-agenda-files (list (my/path-in-home "work/org/notes.org")))
+  (org-todo-keywords '((sequence "TODO" "DONE")))
+  (org-tag-alist '(("telefon" . ?t) ("epost" . ?e) ("hjemma" . ?h) ("data" . ?d)))
+  (org-log-done 'time)
+  (org-return-follows-link t)
+  (org-indent-mode-turns-on-hiding-stars nil)
+  (org-agenda-start-on-weekday 1))
 
-(setq org-agenda-files (list  (my/path-in-home "work/org/notes.org")))
-(setq org-latex-to-pdf-process
-      '("pdflatex -interaction nonstopmode %b"
-        "bibtex %b"
-        "pdflatex -interaction nonstopmode %b"
-        "pdflatex -interaction nonstopmode %b"
-        "rm %b.bbl %b.blg"))
-(add-hook 'org-mode-hook
-          (lambda ()
-            (define-key org-mode-map (kbd "C-c c") 'reftex-citep)
-            ;(define-key org-mode-map (kbd "M-e") 'my-next-sentence)
-            ;(define-key org-mode-map (kbd "M-a") 'my-last-sentence)
-            (define-key org-mode-map (kbd "C-c w") 'week-number-current)
-            (define-key org-mode-map (kbd "C-M-k") 'kill-current-sentence)
-            (define-key org-mode-map (kbd "C-c h") 'timerange-insert-hours)
-            (define-key org-mode-map (kbd "C-c j") 'timerange-insert-hours-minus-lunch)
-            (define-key org-mode-map (kbd "C-c t") 'insert-timetable)
-            (define-key org-mode-map (kbd "C-c SPC") 'ace-jump-mode)
-            (define-key org-mode-map (kbd "M-Q") 'unfill-paragraph)
-            (local-unset-key [(meta tab)])
-            (reftex-mode)
-            ;(add-to-list 'org-export-latex-packages-alist '("" "amsmath" t))
-            ;(setcar (rassoc '("wasysym" t) org-export-latex-default-packages-alist) "integrals")
-            ;(make-local-variable 'sentence-highlight-mode)
-            ;(setq sentence-highlight-mode t)
-            ;(add-hook 'post-command-hook 'sentence-highlight-current)
-            ;(set (make-local-variable 'global-hl-line-mode) nil)
-            ;; (add-to-list 'org-structure-template-alist
-            ;;  (quote ("C" "#+begin_comment\n?\n#+end_comment" "<!--\n?\n-->")))
-            ))
+                                        ;(setq org-log-done t)
 
-(setq calendar-week-start-day 1)
-(setq org-agenda-start-on-weekday 1)
-(setq reftex-cite-format 'natbib)
-(setq org-log-done t)
-(setq org-todo-keywords '((sequence "TODO" "DONE" )))
-(setq org-tag-alist '(("telefon" . ?t) ("epost" . ?e) ("hjemma" . ?h) ("data" . ?d)))
-(setq org-indent-mode-turns-on-hiding-stars nil)
-(setq org-directory (my/path-in-home "work/org"))
+(use-package calendar
+  :straight (:type built-in)
+  :custom (calendar-week-start-day 1))
+
 
 (use-package org-tempo
   :straight nil
@@ -136,17 +95,14 @@ Inherited tags will be considered."
   :ensure t
   :custom
   (org-roam-directory (my/path-in-home "work/org/roam-notes"))
-  (org-roam-completion-everywhere t)
+  (org-roam-completion-everywhere nil)
   :bind (("C-c n l" . org-roam-buffer-toggle)
          ("C-c n f" . org-roam-node-find)
-         ("C-c n i" . org-roam-node-insert)
-         
-         :map org-mode-map
-         ("C-M-i" . completion-at-point))
+         ("C-c n i" . org-roam-node-insert))
   :config
-  (org-roam-setup)
+  ;(org-roam-setup)
   (org-roam-db-autosync-mode)
-  (setq org-return-follows-link  t)
-  (setq org-roam-db-update-on-save t))
+  
+;  (setq org-roam-db-update-on-save t)
+  )
 
-                                        ;(find-file "C:\\work\\work.org")

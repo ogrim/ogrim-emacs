@@ -24,7 +24,7 @@
   (set-face-attribute 'default nil :bold t :height 140 :family "Fantasque Sans Mono"))
 
 
-(add-hook 'text-mode-hook 'remove-dos-eol)
+;(add-hook 'text-mode-hook 'remove-dos-eol)
 
 (use-package doom-modeline
   :straight t
@@ -35,10 +35,11 @@
 
 ;(add-hook 'prog-mode-hook 'display-line-numbers-mode)
 
-(add-hook 'prog-mode-hook
-          (lambda ()
-            (display-line-numbers-mode 1)
-            (local-set-key (kbd "C-j") #'newline-and-indent)))
+(defun my/prog-mode-cosmetics ()
+  (display-line-numbers-mode 1)
+  (local-set-key (kbd "C-j") #'newline-and-indent))
+
+(add-hook 'prog-mode-hook #'my/prog-mode-cosmetics)
 
 (setq display-fill-column-indicator-column 100)
 
