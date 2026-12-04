@@ -1,7 +1,5 @@
 ;; -*- lexical-binding: t;-*-
 
-
-
 (use-package recentf
   :straight (:type built-in)
   :hook (after-init . recentf-mode)
@@ -16,6 +14,8 @@
   :bind (("C-x b" . consult-buffer)
          ("C-c s" . consult-ripgrep)
          ("C-c l" . consult-line)
+         ("C-s" . consult-line)
+         ("C-S-s" . isearch-forward)
          :map isearch-mode-map
          ("M-s l" . consult-line))
   :init
@@ -27,4 +27,3 @@
    :preview-key '(:debounce 0.4 any)))
 
 (setq isearch-lazy-count t)
-

@@ -102,7 +102,16 @@ With prefix arg LUNCH, subtract 0.5 h."
   :config
   ;(org-roam-setup)
   (org-roam-db-autosync-mode)
-  
 ;  (setq org-roam-db-update-on-save t)
+  (setq org-link-shell-confirm-function 'my/confirm-with-enter)
+  (org-link-set-parameters
+   "explorer"
+   :follow (lambda (path)
+             (cond
+              ((eq system-type 'windows-nt)
+               (w32-shell-execute "open" path))
+              ((eq system-type 'gnu/linux)
+               (start-process "xdg-open" nil "xdg-open" path))
+              (t
+               (error "Unsupported system: %S" system-type)))))
   )
-

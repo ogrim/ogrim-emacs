@@ -90,3 +90,22 @@
 
 (defun my/path-in-home (rel)
   (expand-file-name rel (file-name-as-directory my/home)))
+
+(defun my/confirm-with-enter (prompt)
+  "Confirm with Enter (default yes) or y/n (immediate)."
+  (let* ((prompt-text (concat prompt " (Y/n): "))
+         (char (read-char prompt-text)))
+    (cond
+     ((or (= char ?\r)   ; Return/Enter
+          (= char ?\n)   ; Newline
+          (= char ?y)
+          (= char ?Y))
+      (message "%sYes" prompt-text)
+      t)
+     ((or (= char ?n)
+          (= char ?N))
+      (message "%sNo" prompt-text)
+      nil)
+     (t
+      (message "%sInvalid input, treating as No" prompt-text)
+      nil))))

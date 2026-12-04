@@ -26,7 +26,10 @@
 
 (use-package emojify
   :straight t
-  :hook (after-init . global-emojify-mode))
+  :hook (after-init . global-emojify-mode)
+  :config
+  (add-hook 'org-src-mode-hook (lambda () (emojify-mode -1)))
+  (add-hook 'prog-mode-hook    (lambda () (emojify-mode -1))))
 
 (dolist (hook '(emacs-lisp-mode-hook
                 lisp-mode-hook
